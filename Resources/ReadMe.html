@@ -47,6 +47,9 @@ User approval in macOS Location Services is required by Apple for any tool that 
 <p>
 <code>aeropuerto</code> uses <a href="https://developer.apple.com/documentation/corewlan">CoreWLAN</a>; <code>mcsIndex</code>, <code>guardInterval</code>, <code>spatialStreams</code>, <code>channelClearAssessment</code>, and <code>scanCacheCount</code> come from <code>wdutil</code>, which requires root. A plain, unprivileged <code>aeropuerto -I</code> never attempts this and these five fields are simply omitted; run with <code>sudo</code> to include them.
 </p>
+<p>
+The Location Services grant belongs to the logged-in user, not root. When run as root, <code>aeropuerto</code> switches to that user before reading Wi-Fi data: the user who ran <code>sudo</code>, or, as plain root (e.g. an MDM/Fleet script), the user logged in at the console. With no one logged in, <code>ssid</code>/<code>ssidData</code>/<code>bssid</code>/<code>countryCode</code> are <code>null</code>.
+</p>
 
 <h2>Install</h2>
 <p>
@@ -78,6 +81,14 @@ meaning it can be called like any other CLI tool with just its name in Terminal.
 </p>
 <p>
 &nbsp;&nbsp;<code>% aeropuerto</code>
+</p>
+
+<h2>Uninstall</h2>
+<pre>sudo rm -rf /Applications/Utilities/aeropuerto.app
+sudo rm /usr/local/bin/aeropuerto
+sudo pkgutil --forget com.nonpunctual.aeropuerto</pre>
+<p>
+macOS doesn't remove the <code>aeropuerto</code> entry from Location Services immediately.
 </p>
 
 <h2>Help</h2>
@@ -118,7 +129,7 @@ The binary writes <code>JSON</code> to <code>stdout</code> so any of your favori
   }
 ]</pre>
 <p>
-Hidden networks (no broadcast SSID) show up as <code>"ssid": "hiddenNetwork"</code>.
+Hidden networks (no broadcast SSID) show up as <code>"ssid": "hiddenNetwork"</code>. Networks are sorted by <code>ssid</code> (case-insensitive), then <code>bssid</code>.
 </p>
 <p>
 <code>aeropuerto -I</code> prints a JSON array with one object per Wi-Fi interface present on the Mac (on or off), each describing that interface's own current association. Most Macs have exactly one Wi-Fi interface (<code>en0</code>), so the array normally has one element; a USB Wi-Fi adapter would add a second.

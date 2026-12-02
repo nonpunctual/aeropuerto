@@ -16,15 +16,26 @@ cd "$(dirname "$0")" || exit 1
 signing_identity="0CD92A821C2612EB2C41B8619E8FA9B59B36DBD6"
 bundle_plist="aeropuerto.app/Contents/Info.plist"
 
-if ! swift build
+# Universal (arm64 + x86_64) release build. This needs Xcode's toolchain: the Command
+# Line Tools' Swift has no x86_64 slice of libswiftCompatibility56.a, so the x86_64
+# link fails there.
+export DEVELOPER_DIR="/Applications/Xcode.app/Contents/Developer"
+if [ ! -d "$DEVELOPER_DIR" ]
+then
+    echo "build.sh: Xcode not found at $DEVELOPER_DIR" >&2; exit 1
+fi
+
+if ! swift build -c release --arch arm64 --arch x86_64
 then
     echo "build.sh: swift build failed" >&2; exit 1
 fi
 
+bin_path="$(swift build -c release --arch arm64 --arch x86_64 --show-bin-path)"
+
 rm -rf aeropuerto.app
 mkdir -p aeropuerto.app/Contents/MacOS
 
-if ! cp .build/debug/aeropuerto aeropuerto.app/Contents/MacOS/aeropuerto
+if ! cp "$bin_path/aeropuerto" aeropuerto.app/Contents/MacOS/aeropuerto
 then
     echo "build.sh: failed to copy binary into bundle" >&2; exit 1
 fi
@@ -72,7 +83,7 @@ done
 # entitlement, not sending #AuthPrompt message to #CoreLocationAgent").
 # No crash, no visible error, the prompt just never appears. See aeropuerto.md's
 # "build log" section for how this was found.
-if ! codesign --force --deep --options runtime --entitlements Sources/aeropuerto/aeropuerto.entitlements --timestamp --sign "$signing_identity" aeropuerto.app
+if ! codesign --force --options runtime --entitlements Sources/aeropuerto/aeropuerto.entitlements --timestamp --sign "$signing_identity" aeropuerto.app
 then
     echo "build.sh: codesign failed" >&2; exit 1
 fi

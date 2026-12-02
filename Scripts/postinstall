@@ -8,9 +8,10 @@
 #      run the tool themselves. This is the only shot MDM/Fleet gets at
 #      surfacing the prompt - there's no fallback if it doesn't fire.
 #
-# $3 is the target volume the package is installing onto (usually "/").
+# $3 is the target volume the package is installing onto (usually "/"). The
+# trailing slash is stripped so paths don't start with "//".
 
-target_volume="$3"
+target_volume="${3%/}"
 app_bundle="$target_volume/Applications/Utilities/aeropuerto.app"
 app_binary="$app_bundle/Contents/MacOS/aeropuerto"
 bin_dir="$target_volume/usr/local/bin"

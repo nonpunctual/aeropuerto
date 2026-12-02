@@ -16,6 +16,8 @@ User approval in macOS Location Services is required by Apple for any tool that 
 
 >`aeropuerto` uses [CoreWLAN](https://developer.apple.com/documentation/corewlan); `mcsIndex`, `guardInterval`, `spatialStreams`, `channelClearAssessment`, and `scanCacheCount` come from `wdutil`, which requires root. A plain, unprivileged `aeropuerto -I` never attempts this and these five fields are simply omitted; run with `sudo` to include them.
 
+>The Location Services grant belongs to the logged-in user, not root. When run as root, `aeropuerto` switches to that user before reading Wi-Fi data: the user who ran `sudo`, or, as plain root (e.g. an MDM/Fleet script), the user logged in at the console. With no one logged in, `ssid`/`ssidData`/`bssid`/`countryCode` are `null`.
+
 ## Install
 
 Download the signed, notarized `.pkg` from [Releases](https://github.com/nonpunctual/aeropuerto/releases) and run it.
@@ -39,6 +41,16 @@ to
 meaning it can be called like any other CLI tool with just its name in Terminal.app, e.g.,
 
   `% aeropuerto`
+
+## Uninstall
+
+```sh
+sudo rm -rf /Applications/Utilities/aeropuerto.app
+sudo rm /usr/local/bin/aeropuerto
+sudo pkgutil --forget com.nonpunctual.aeropuerto
+```
+
+macOS doesn't remove the `aeropuerto` entry from Location Services immediately.
 
 ## Help
 
@@ -99,15 +111,15 @@ The binary writes `JSON` to `stdout` so any of your favorite tools for parsing &
 
 ```sh
 % aeropuerto -s | jq -r '.[].ssid'
-SomeDudePA
 Chad's Wi-fi
 FBI
-xfinitywifi
-Verizon_XYZ123
 Fios-9876
+SomeDudePA
+Verizon_XYZ123
+xfinitywifi
 ```
 
-Hidden networks (no broadcast SSID) show up as `"ssid": "hiddenNetwork"`.
+Hidden networks (no broadcast SSID) show up as `"ssid": "hiddenNetwork"`. Networks are sorted by `ssid` (case-insensitive), then `bssid`.
 
 `aeropuerto -I` prints a JSON array with one object per Wi-Fi interface present on the Mac (on or off), each describing that interface's own current association. Most Macs have exactly one Wi-Fi interface (`en0`), so the array normally has one element; a USB Wi-Fi adapter would add a second.
 
@@ -161,13 +173,13 @@ Hidden networks (no broadcast SSID) show up as `"ssid": "hiddenNetwork"`.
 swift build
 ```
 
-or, to produce the signed `.app` bundle (required for Location Services to work; bare Mach-O executables aren't listed in System Settings):
+or, to produce the signed, universal (Apple silicon + Intel) `.app` bundle (required for Location Services to work; bare Mach-O executables aren't listed in System Settings):
 
 ```
 ./build.sh
 ```
 
-This requires a Developer ID Application certificate. Edit the `signing_identity` variable in `build.sh` to use your own.
+This requires Xcode at `/Applications/Xcode.app` (the Command Line Tools can't link the Intel slice) and a Developer ID Application certificate. Edit the `signing_identity` variable in `build.sh` to use your own.
 
 ## Why
 

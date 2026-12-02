@@ -3,6 +3,9 @@ import CoreLocation
 import CoreWLAN
 import Foundation
 
+// How long either launch path waits for an answer to the Location Services prompt.
+let authorizationTimeout: TimeInterval = 60
+
 final class LocationAuthorizer: NSObject, CLLocationManagerDelegate {
     var latestStatus: CLAuthorizationStatus = .notDetermined
 
@@ -26,11 +29,16 @@ func requestLocationAuthorizationIfNeeded() {
         return
     }
 
-    manager.requestWhenInUseAuthorization()
+    // Swift only guarantees an object lives until its last use, not to the end of
+    // its scope. In an optimized (release) build, manager could otherwise be freed
+    // right after the request, and the delegate callback would never arrive.
+    withExtendedLifetime(manager) {
+        manager.requestWhenInUseAuthorization()
 
-    let deadline = Date().addingTimeInterval(60)
-    while authorizer.latestStatus == .notDetermined && Date() < deadline {
-        RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.2))
+        let deadline = Date().addingTimeInterval(authorizationTimeout)
+        while authorizer.latestStatus == .notDetermined && Date() < deadline {
+            RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.2))
+        }
     }
 }
 
@@ -144,42 +152,43 @@ func wdutilFields() -> [String: Any] {
     process.arguments = ["info"]
     let pipe = Pipe()
     process.standardOutput = pipe
-    process.standardError = Pipe()
+    process.standardError = FileHandle.nullDevice
 
     var fields: [String: Any] = [:]
     do {
         try process.run()
-        process.waitUntilExit()
-        let data = pipe.fileHandleForReading.readDataToEndOfFile()
-        guard let output = String(data: data, encoding: .utf8) else { return fields }
-
-        for line in output.split(separator: "\n") {
-            let parts = line.split(separator: ":", maxSplits: 1).map {
-                $0.trimmingCharacters(in: .whitespaces)
-            }
-            guard parts.count == 2 else { continue }
-            let key = parts[0]
-            let value = parts[1]
-
-            switch key {
-            case "MCS Index":
-                if let n = Int(value) { fields["mcsIndex"] = n }
-            case "Guard Interval":
-                if let n = Int(value) { fields["guardInterval"] = n }
-            case "NSS":
-                if let n = Int(value) { fields["spatialStreams"] = n }
-            case "CCA":
-                if let n = Int(value.replacingOccurrences(of: "%", with: "").trimmingCharacters(in: .whitespaces)) {
-                    fields["channelClearAssessment"] = n
-                }
-            case "Scan Cache Count":
-                if let n = Int(value) { fields["scanCacheCount"] = n }
-            default:
-                break
-            }
-        }
     } catch {
         return fields
+    }
+    // Read to EOF before waiting: waiting first can deadlock if wdutil fills the pipe.
+    let data = pipe.fileHandleForReading.readDataToEndOfFile()
+    process.waitUntilExit()
+    guard let output = String(data: data, encoding: .utf8) else { return fields }
+
+    for line in output.split(separator: "\n") {
+        let parts = line.split(separator: ":", maxSplits: 1).map {
+            $0.trimmingCharacters(in: .whitespaces)
+        }
+        guard parts.count == 2 else { continue }
+        let key = parts[0]
+        let value = parts[1]
+
+        switch key {
+        case "MCS Index":
+            if let n = Int(value) { fields["mcsIndex"] = n }
+        case "Guard Interval":
+            if let n = Int(value) { fields["guardInterval"] = n }
+        case "NSS":
+            if let n = Int(value) { fields["spatialStreams"] = n }
+        case "CCA":
+            if let n = Int(value.replacingOccurrences(of: "%", with: "").trimmingCharacters(in: .whitespaces)) {
+                fields["channelClearAssessment"] = n
+            }
+        case "Scan Cache Count":
+            if let n = Int(value) { fields["scanCacheCount"] = n }
+        default:
+            break
+        }
     }
     return fields
 }
@@ -208,8 +217,14 @@ func interfaceJSON(_ interface: CWInterface, wdutil: [String: Any]?) -> [String:
     json["countryCode"] = jsonOptional(interface.countryCode())
     json["interfaceMode"] = interfaceModeString(interface.interfaceMode())
 
+    // supportedWLANChannels() is an unordered set; sort so output is stable across runs.
     if let supported = interface.supportedWLANChannels() {
-        json["supportedWLANChannels"] = supported.compactMap { channelJSON($0) }
+        json["supportedWLANChannels"] = supported
+            .sorted {
+                ($0.channelBand.rawValue, $0.channelNumber, $0.channelWidth.rawValue) <
+                    ($1.channelBand.rawValue, $1.channelNumber, $1.channelWidth.rawValue)
+            }
+            .map { channelJSON($0) }
     } else {
         json["supportedWLANChannels"] = []
     }
@@ -264,6 +279,11 @@ func networkJSON(_ network: CWNetwork) -> [String: Any] {
     return json
 }
 
+// Scan results are an unordered set; sort by SSID (case-insensitive), then BSSID.
+func networkSortKey(_ json: [String: Any]) -> (String, String) {
+    ((json["ssid"] as? String ?? "").lowercased(), json["bssid"] as? String ?? "")
+}
+
 func printJSON(_ object: Any) {
     guard JSONSerialization.isValidJSONObject(object) else {
         FileHandle.standardError.write("aeropuerto: internal error building JSON\n".data(using: .utf8)!)
@@ -278,23 +298,43 @@ func printJSON(_ object: Any) {
     }
 }
 
-let arguments = CommandLine.arguments
-let isRoot = geteuid() == 0
+// The logged-in console user's uid, or nil at the login window / Setup Assistant.
+func consoleUserID() -> uid_t? {
+    var info = stat()
+    guard stat("/dev/console", &info) == 0, info.st_uid != 0 else {
+        return nil
+    }
+    if let pw = getpwuid(info.st_uid), String(cString: pw.pointee.pw_name) == "_mbsetupuser" {
+        return nil
+    }
+    return info.st_uid
+}
 
-// wdutil is the only thing that actually needs root. CoreWLAN/Location Services
-// authorization is tied to the console user who was granted it, not to root,
-// confirmed 2026-09-13: `sudo aeropuerto -I` returned real wdutil fields but null
-// ssid/bssid/countryCode, even with an active grant for the console user. So:
-// capture wdutil now, while still root, then drop back to the original invoking
-// user (via SUDO_UID, set by sudo) before touching anything CoreWLAN/CoreLocation.
-let wdutilData: [String: Any]? = isRoot ? wdutilFields() : nil
-
-if isRoot, let sudoUidString = ProcessInfo.processInfo.environment["SUDO_UID"],
-   let sudoUid = uid_t(sudoUidString) {
-    if seteuid(sudoUid) != 0 {
+// CoreWLAN/Location Services authorization is tied to the console user who was
+// granted it, not to root, confirmed 2026-09-13: `sudo aeropuerto -I` returned real
+// wdutil fields but null ssid/bssid/countryCode, even with an active grant for the
+// console user. So drop back to the invoking user (SUDO_UID, set by sudo) before
+// touching anything CoreWLAN/CoreLocation. Plain root (no sudo, e.g. an MDM/Fleet
+// script) has no SUDO_UID, so fall back to the console user, the same account
+// postinstall launches the app as to get the grant.
+func dropToInvokingUser() {
+    let targetUid: uid_t
+    if let sudoUidString = ProcessInfo.processInfo.environment["SUDO_UID"],
+       let sudoUid = uid_t(sudoUidString) {
+        targetUid = sudoUid
+    } else if let consoleUid = consoleUserID() {
+        targetUid = consoleUid
+    } else {
+        FileHandle.standardError.write("aeropuerto: running as root with no logged-in console user, Location Services fields will be redacted\n".data(using: .utf8)!)
+        return
+    }
+    if seteuid(targetUid) != 0 {
         FileHandle.standardError.write("aeropuerto: failed to drop root privileges (seteuid), Location Services fields will likely be redacted\n".data(using: .utf8)!)
     }
 }
+
+let arguments = CommandLine.arguments
+let isRoot = geteuid() == 0
 
 var parsedMode: String? = nil
 var interfaceName: String? = nil
@@ -351,6 +391,14 @@ if let explicitMode = parsedMode {
     isGUILaunch = true
 }
 
+// wdutil is the only thing that actually needs root, and only -I reports its fields.
+// Capture it now, while still root, then drop privileges.
+let wdutilData: [String: Any]? = (isRoot && mode == "-I") ? wdutilFields() : nil
+
+if isRoot {
+    dropToInvokingUser()
+}
+
 func performCoreWLANWork() {
     let client = CWWiFiClient.shared()
 
@@ -382,7 +430,7 @@ func performCoreWLANWork() {
 
         do {
             let networks = try interface.scanForNetworks(withSSID: nil)
-            let result = networks.map { networkJSON($0) }
+            let result = networks.map { networkJSON($0) }.sorted { networkSortKey($0) < networkSortKey($1) }
             printJSON(result)
         } catch {
             FileHandle.standardError.write("aeropuerto: scan failed: \(error.localizedDescription)\n".data(using: .utf8)!)
@@ -412,6 +460,7 @@ func performCoreWLANWork() {
 // already-running main-thread loop delivers correctly, no manual polling needed here.
 final class AppDelegate: NSObject, NSApplicationDelegate, CLLocationManagerDelegate {
     let locationManager = CLLocationManager()
+    var finished = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         locationManager.delegate = self
@@ -419,6 +468,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, CLLocationManagerDeleg
             finish()
         } else {
             locationManager.requestWhenInUseAuthorization()
+            // Same deadline as the CLI path, so an unanswered prompt doesn't leave
+            // the process running indefinitely.
+            DispatchQueue.main.asyncAfter(deadline: .now() + authorizationTimeout) { [weak self] in
+                self?.finish()
+            }
         }
     }
 
@@ -429,6 +483,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, CLLocationManagerDeleg
     }
 
     func finish() {
+        guard !finished else { return }
+        finished = true
         performCoreWLANWork()
         NSApp.terminate(nil)
     }
