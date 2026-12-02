@@ -14,7 +14,7 @@ User approval in macOS Location Services is required by Apple for any tool that 
 - A Mac with Wi-Fi hardware
 - To collect all available attributes with `aeropuerto`, it must be executed as the root user or with `sudo`
 
->`aeropuerto` uses [CoreWLAN](https://developer.apple.com/documentation/corewlan); `mcsIndex`, `guardInterval`, `spatialStreams`, `channelClearAssessment`, and `scanCacheCount` come from `wdutil`, which requires root. A plain, unprivileged `aeropuerto -I` never attempts this and these five fields are simply omitted; run with `sudo` to include them.
+>`aeropuerto` uses [CoreWLAN](https://developer.apple.com/documentation/corewlan); `mcsIndex`, `guardInterval`, `spatialStreams`, `channelClearAssessment`, and `scanCacheCount` come from `wdutil`, which requires root. A plain, unprivileged `aeropuerto -I` never attempts this and these five fields are simply omitted; run as root or with `sudo` to include them.
 
 >The Location Services grant belongs to the logged-in user, not root. When run as root, `aeropuerto` switches to that user before reading Wi-Fi data: the user who ran `sudo`, or, as plain root (e.g. an MDM/Fleet script), the user logged in at the console. With no one logged in, `ssid`/`ssidData`/`bssid`/`countryCode` are `null`.
 
@@ -22,7 +22,7 @@ User approval in macOS Location Services is required by Apple for any tool that 
 
 Download the signed, notarized `.pkg` from [Releases](https://github.com/nonpunctual/aeropuerto/releases) and run it.
 
-Right after the installer finishes, the application will automatically launch. You should see a system prompt asking you to allow `aeropuerto` to use your location. Click 'Allow' to enable it (SSID/SSID data/BSSID/country code stay redacted otherwise). The first launch checks the current Wi-Fi interface. It doesn't scan for nearby networks. Upgrading over an existing install keeps the permission, so you should not be prompted again.
+Right after the installer finishes, the application will automatically launch. You should see a system prompt asking you to allow `aeropuerto` to use your location. Click 'Allow' to enable it (SSID/SSID data/BSSID/country code stay redacted otherwise). `aeropuerto` waits up to 60 seconds for an answer, then exits. The first launch checks the current Wi-Fi interface. It doesn't scan for nearby networks. Upgrading over an existing install keeps the permission, so you should not be prompted again.
 
 ![The macOS Location Services authorization prompt](Resources/aeropuerto.png)
 
