@@ -500,7 +500,10 @@ if isGUILaunch {
     app.setActivationPolicy(.accessory)
     let appDelegate = AppDelegate()
     app.delegate = appDelegate
-    app.run()
+    // NSApplication.delegate is weak; keep appDelegate alive for the whole run loop.
+    withExtendedLifetime(appDelegate) {
+        app.run()
+    }
 } else {
     requestLocationAuthorizationIfNeeded()
     performCoreWLANWork()

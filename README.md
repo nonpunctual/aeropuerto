@@ -16,7 +16,7 @@ User approval in macOS Location Services is required by Apple for any tool that 
 
 >`aeropuerto` uses [CoreWLAN](https://developer.apple.com/documentation/corewlan); `mcsIndex`, `guardInterval`, `spatialStreams`, `channelClearAssessment`, and `scanCacheCount` come from `wdutil`, which requires root. A plain, unprivileged `aeropuerto -I` never attempts this and these five fields are simply omitted; run as root or with `sudo` to include them.
 
->The Location Services grant belongs to the logged-in user, not root. When run as root, `aeropuerto` switches to that user before reading Wi-Fi data: the user who ran `sudo`, or, as plain root (e.g. an MDM/Fleet script), the user logged in at the console. With no one logged in, `ssid`/`ssidData`/`bssid`/`countryCode` are `null`.
+>The Location Services grant belongs to the logged-in user, not root. When run as root, `aeropuerto` switches to that user before reading Wi-Fi data: the user who ran `sudo`, or, as plain root (e.g. an MDM/Fleet script), the user logged in at the console. The plain-root case is tested from Terminal only, not yet from an MDM/Fleet script. With no one logged in, `ssid`/`ssidData`/`bssid`/`countryCode` are `null`.
 
 ## Install
 
@@ -56,7 +56,7 @@ macOS doesn't remove the `aeropuerto` entry from Location Services immediately.
 
 Loosely based on deprecated macOS binary function...
 
-Running `aeropuerto` with no flags (or `-h`/`--help`) prints this usage message. 
+Running `aeropuerto` with `-h`/`--help`, or with no flags in a terminal, prints this usage message. With no flags outside a terminal (output piped, or opened from Finder), it runs `-I` instead.
 ```
 Usage: aeropuerto -s [-interface <interface>]
        aeropuerto -I [-interface <interface>]
@@ -151,7 +151,7 @@ Hidden networks (no broadcast SSID) show up as `"ssid": "hiddenNetwork"`. Networ
     "configuration": {
       "networkProfiles": [
         {"ssid": "Example Network", "security": "WPA2 Personal"},
-        {"ssid": "Neighbor's Wifi", "security": "Open"}
+        {"ssid": "Neighbor's Wifi", "security": "None"}
       ],
       "rememberJoinedNetworks": true,
       "requireAdministratorForAssociation": false,

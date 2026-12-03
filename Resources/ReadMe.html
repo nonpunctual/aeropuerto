@@ -48,7 +48,7 @@ User approval in macOS Location Services is required by Apple for any tool that 
 <code>aeropuerto</code> uses <a href="https://developer.apple.com/documentation/corewlan">CoreWLAN</a>; <code>mcsIndex</code>, <code>guardInterval</code>, <code>spatialStreams</code>, <code>channelClearAssessment</code>, and <code>scanCacheCount</code> come from <code>wdutil</code>, which requires root. A plain, unprivileged <code>aeropuerto -I</code> never attempts this and these five fields are simply omitted; run as root or with <code>sudo</code> to include them.
 </p>
 <p>
-The Location Services grant belongs to the logged-in user, not root. When run as root, <code>aeropuerto</code> switches to that user before reading Wi-Fi data: the user who ran <code>sudo</code>, or, as plain root (e.g. an MDM/Fleet script), the user logged in at the console. With no one logged in, <code>ssid</code>/<code>ssidData</code>/<code>bssid</code>/<code>countryCode</code> are <code>null</code>.
+The Location Services grant belongs to the logged-in user, not root. When run as root, <code>aeropuerto</code> switches to that user before reading Wi-Fi data: the user who ran <code>sudo</code>, or, as plain root (e.g. an MDM/Fleet script), the user logged in at the console. The plain-root case is tested from Terminal only, not yet from an MDM/Fleet script. With no one logged in, <code>ssid</code>/<code>ssidData</code>/<code>bssid</code>/<code>countryCode</code> are <code>null</code>.
 </p>
 
 <h2>Install</h2>
@@ -93,7 +93,7 @@ macOS doesn't remove the <code>aeropuerto</code> entry from Location Services im
 
 <h2>Help</h2>
 <p>
-Running <code>aeropuerto</code> with no flags (or <code>-h</code>/<code>--help</code>) prints this usage message.
+Running <code>aeropuerto</code> with <code>-h</code>/<code>--help</code>, or with no flags in a terminal, prints this usage message. With no flags outside a terminal (output piped, or opened from Finder), it runs <code>-I</code> instead.
 </p>
 <pre>Usage: aeropuerto -s [-interface &lt;interface&gt;]
        aeropuerto -I [-interface &lt;interface&gt;]
