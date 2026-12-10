@@ -46,12 +46,13 @@ meaning it can be called like any other CLI tool with just its name in Terminal.
 
 The `Fleet/` folder above has a Fleet Policy query and a script that can be executed with an automation in [Fleet](https://fleetdm.com).
 
-- `aeropuerto-location-policy.sql`: Fleet policy query that checks the Location Services grant for `aeropuerto`.
-  - Passes if `/private/var/db/locationd/clients.plist` shows `aeropuerto` as authorized, or if `/Applications/Utilities/aeropuerto.app` isn't installed.
+- `aeropuerto-location-policy.sql`: Fleet Policy query that checks the Location Services grant for `aeropuerto`:
+  - Passes if `/private/var/db/locationd/clients.plist` shows `aeropuerto` as authorized or if `/Applications/Utilities/aeropuerto.app` isn't installed.
   - Fails if the app is installed but not authorized.
 - `aeropuerto-location-remediate.sh`:
   - If the user denied access, the script opens System Settings > Privacy & Security > Location Services for the console user.
-  - If they haven't answered, relaunches `aeropuerto.app` as the console user so the prompt appears again. Exits 1 if no one is logged in
+  - If the user has not answered, the script relaunches `aeropuerto.app` as the console user so the prompt appears again.
+  - The script exits 1 if no one is logged in.
 
 ## Uninstall
 
