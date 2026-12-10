@@ -42,6 +42,13 @@ meaning it can be called like any other CLI tool with just its name in Terminal.
 
   `% aeropuerto`
 
+## Deploy with Fleet
+
+`Fleet/` has a policy and a script for getting the Location Services grant on Macs managed with [Fleet](https://fleetdm.com). Pair them so the script runs on hosts that fail the policy.
+
+- `aeropuerto-location-policy.sql`: policy query. Passes if `/Applications/Utilities/aeropuerto.app` isn't installed, or if `/private/var/db/locationd/clients.plist` shows `aeropuerto` as authorized. Fails if it's installed but not authorized.
+- `aeropuerto-location-remediate.sh`: if the user denied access, opens System Settings > Privacy & Security > Location Services for the console user. If they haven't answered, relaunches `aeropuerto.app` as the console user so the prompt appears again. Exits 1 if no one is logged in.
+
 ## Uninstall
 
 ```sh
