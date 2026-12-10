@@ -44,10 +44,14 @@ meaning it can be called like any other CLI tool with just its name in Terminal.
 
 ## Deploy with Fleet
 
-`Fleet/` has a policy and a script for getting the Location Services grant on Macs managed with [Fleet](https://fleetdm.com). Pair them so the script runs on hosts that fail the policy.
+The `Fleet/` folder above has a Fleet Policy query and a script that can be executed with an automation in [Fleet](https://fleetdm.com).
 
-- `aeropuerto-location-policy.sql`: policy query. Passes if `/Applications/Utilities/aeropuerto.app` isn't installed, or if `/private/var/db/locationd/clients.plist` shows `aeropuerto` as authorized. Fails if it's installed but not authorized.
-- `aeropuerto-location-remediate.sh`: if the user denied access, opens System Settings > Privacy & Security > Location Services for the console user. If they haven't answered, relaunches `aeropuerto.app` as the console user so the prompt appears again. Exits 1 if no one is logged in.
+- `aeropuerto-location-policy.sql`: Fleet policy query that checks the Location Services grant for `aeropuerto`.
+  - Passes if `/private/var/db/locationd/clients.plist` shows `aeropuerto` as authorized, or if `/Applications/Utilities/aeropuerto.app` isn't installed.
+  - Fails if the app is installed but not authorized.
+- `aeropuerto-location-remediate.sh`:
+  - If the user denied access, the script opens System Settings > Privacy & Security > Location Services for the console user.
+  - If they haven't answered, relaunches `aeropuerto.app` as the console user so the prompt appears again. Exits 1 if no one is logged in
 
 ## Uninstall
 
