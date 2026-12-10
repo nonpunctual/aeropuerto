@@ -44,7 +44,7 @@ meaning it can be called like any other CLI tool with just its name in Terminal.
 
 ## Deploy with Fleet
 
-The `Fleet/` folder above has a Fleet Policy query and a script that can be executed with an automation in [Fleet](https://fleetdm.com).
+The `fleet/` folder above has a Fleet Policy query and a script that can be executed with an automation in [Fleet](https://fleetdm.com).
 
 - `aeropuerto-location-policy.sql`: Fleet Policy query that checks the Location Services grant for `aeropuerto`:
   - Passes if `/private/var/db/locationd/clients.plist` shows `aeropuerto` as authorized or if `/Applications/Utilities/aeropuerto.app` isn't installed.
